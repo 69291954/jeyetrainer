@@ -1,9 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(cargo check *)",
-      "Bash(~/.local/bin/git-filter-repo --path jeyetrainer-rs/target --invert-paths --force)",
-      "Bash(git remote *)"
-    ]
-  }
-}
