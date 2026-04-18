@@ -79,6 +79,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+
       - name: Download Linux binary
         uses: actions/download-artifact@v4
         with:
@@ -91,10 +93,11 @@ jobs:
           name: jeyetrainer-windows-x86_64
           path: dist/windows
 
-      - name: Rename binaries
+      - name: Collect release assets
         run: |
-          mv dist/linux/jeyetrainer   dist/jeyetrainer-linux-x86_64
-          mv dist/windows/jeyetrainer.exe dist/jeyetrainer-windows-x86_64.exe
+          mv dist/linux/jeyetrainer        dist/jeyetrainer-linux-x86_64
+          mv dist/windows/jeyetrainer.exe  dist/jeyetrainer-windows-x86_64.exe
+          cp jeyetrainer.html              dist/jeyetrainer.html
           chmod +x dist/jeyetrainer-linux-x86_64
 
       - name: Create release
@@ -103,4 +106,5 @@ jobs:
           files: |
             dist/jeyetrainer-linux-x86_64
             dist/jeyetrainer-windows-x86_64.exe
+            dist/jeyetrainer.html
           generate_release_notes: true
