@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>jEyeTrainer v0.51</title>
+<style>
+body { margin: 0; background: lightgrey; color: #333; font-family: sans-serif; overflow: hidden; height: 100vh; }
+#controls {
+position: absolute; top: 10px; left: 10px;
+background: rgba(255, 255, 255, 0.4);
+backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+padding: 15px; border-radius: 12px;
+box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+z-index: 100; width: 240px;
+border: 1px solid rgba(255, 255, 255, 0.3);
+transition: opacity 0.3s ease, transform 0.3s ease;
+}
+#controls.minimized {
+opacity: 0.1;
+transform: scale(0.98);
+}
+#controls.minimized:hover {
+opacity: 1;
+transform: scale(1);
+}
+canvas { display: block; position: absolute; top: 0; left: 0; z-index: 1; }
+label { display: block; margin-top: 10px; font-size: 13px; font-weight: bold; color: #222;}
+.row { display: flex; justify-content: space-between; align-items: center; }
+input[type="range"] { width: 100%; margin-top: 5px; cursor: pointer; }
+button {
+margin-top: 18px; width: 100%; padding: 12px;
+cursor: pointer; background: rgba(46, 213, 115, 0.8); color: white;
+border: none; border-radius: 4px; font-weight: bold; font-size: 14px;
+}
+#timerDisplay { font-size: 20px; text-align: center; margin-top: 10px; color: #d63031; font-weight: bold; }
+.pattern-list { margin-top: 15px; background: rgba(0,0,0,0.05); padding: 5px; border-radius: 6px; max-height: 180px; overflow-y: auto; border: 1px solid rgba(0,0,0,0.1); }
+.pattern-item { display: flex; align-items: center; font-size: 11px; padding: 6px; margin-bottom: 2px; color: #444; border-radius: 4px; cursor: pointer; transition: background 0.2s; }
+.pattern-item:hover { background: rgba(255,255,255,0.4); }
+.pattern-item.active { background: rgba(46, 213, 115, 0.2); font-weight: bold; color: #000; }
+.pattern-item input { margin-right: 8px; cursor: pointer; }
+.settings-btn { margin-left: auto; background: none; border: none; padding: 2px; cursor: pointer; font-size: 14px; margin-top: 0; width: auto; color: #666; }
+.settings-btn:hover { color: #000; }
+#modalOverlay, #generalModalOverlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 200; align-items: center; justify-content: center; }
+#modal, #generalModal { background: white; padding: 20px; border-radius: 12px; width: 240px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+.io-row { display: flex; gap: 5px; margin-top: 10px; }
+.io-btn { flex: 1; padding: 8px; font-size: 11px; margin-top: 0; background: rgba(0,0,0,0.1); color: #333; }
+.main-settings-btn { position: absolute; top: 15px; right: 15px; cursor: pointer; font-size: 18px; opacity: 0.6; transition: opacity 0.2s; }
+.main-settings-btn:hover { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div id="controls">
+<h3 style="margin: 0 0 10px 0; opacity: 0.7;">jEyeTrainer v0.51</h3>
+<div class="main-settings-btn" onclick="openGeneralModal()">⚙️</div>
+
+<label>Timer</label>
+<div style="text-align: center; margin-bottom: 5px;">
+<span id="timerVal" style="font-size: 16px; color: #333; font-weight: bold;">30s</span>
+</div>
+<input type="range" id="timerSlider" min="15" max="120" value="30" step="5">
+
+<div class="row" style="margin-top:10px;">
+<label>Top Speed (px/s)</label>
+<span id="speedVal" style="font-size: 11px; color: #444;">500 px/s</span>
+</div>
+<input type="range" id="speed" min="50" max="10000" value="500" step="50">
+
+<div class="row" style="margin-top: 10px;">
+<label>Accel (px/s²)</label>
+<span id="accelVal" style="font-size: 11px; color: #444;">1000 px/s²</span>
+</div>
+<input type="range" id="accel" min="50" max="20000" value="10000" step="50">
+
+<label style="margin-bottom: 5px;">Scenarios (Check to include in rotation)</label>
+<div id="patternToggles" class="pattern-list"></div>
+
+<div id="timerDisplay">00:30</div>
+<button id="toggle">START</button>
+</div>
+
+<div id="modalOverlay">
+<div id="modal">
+<h4 id="modalTitle" style="margin:0 0 15px 0;">Settings</h4>
+<label>Speed Modifier: <span id="speedModVal">100%</span></label>
+<input type="range" id="speedMod" min="50" max="150" value="100" step="5">
+<label>Accel Modifier: <span id="accelModVal">100%</span></label>
+<input type="range" id="accelMod" min="50" max="150" value="100" step="5">
+<button onclick="closeModal()" style="background:#555; margin-top:15px;">Close</button>
+</div>
+</div>
+
+<div id="generalModalOverlay">
+<div id="generalModal">
+<h4 style="margin:0 0 15px 0;">General Settings</h4>
+<label>Target Size</label>
+<input type="range" id="globSize" min="5" max="50" value="20">
+<label>Target Color</label>
+<input type="color" id="globColor" value="#ff4757" style="width:100%; height:30px; border:none; background:none; cursor:pointer;">
+<label>Background Color</label>
+<input type="color" id="globBg" value="#d3d3d3" style="width:100%; height:30px; border:none; background:none; cursor:pointer;">
+
+<label style="margin-top: 15px;">Config</label>
+<div class="io-row">
+<button class="io-btn" onclick="exportSettings()">Export</button>
+<button class="io-btn" onclick="document.getElementById('importFile').click()">Import</button>
+<input type="file" id="importFile" style="display:none" onchange="importSettings(this)" accept=".json">
+</div>
+<button onclick="closeGeneralModal()" style="background:#555; margin-top:15px;">Close</button>
+</div>
+</div>
+
+<canvas id="trainerCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('trainerCanvas');
+const ctx = canvas.getContext('2d');
+const controls = document.getElementById('controls');
+const speedInput = document.getElementById('speed'), speedDisplay = document.getElementById('speedVal');
+const accelInput = document.getElementById('accel'), accelDisplay = document.getElementById('accelVal');
+const timerSlider = document.getElementById('timerSlider'), timerValDisplay = document.getElementById('timerVal');
+const timerDisplay = document.getElementById('timerDisplay');
+const patternToggles = document.getElementById('patternToggles');
+const toggleBtn = document.getElementById('toggle');
+
+const patterns = [
+{ id: 'zigzag', text: 'Zig-Zag', accel: true, speedMod: 1, accelMod: 1 },
+{ id: 'horizontal', text: 'Horizontal', accel: true, speedMod: 1, accelMod: 1 },
+{ id: 'circular', text: 'Circular', accel: false, speedMod: 1, accelMod: 1 },
+{ id: 'eight', text: 'Figure Eight', accel: false, speedMod: 1, accelMod: 1 },
+{ id: 'rectangle', text: 'The Rectangle', accel: false, speedMod: 1, accelMod: 1 },
+{ id: 'jumps', text: 'Saccadic Jumps', accel: false, speedMod: 1, accelMod: 1 },
+{ id: 'bounce', text: 'Random Bounce', accel: false, speedMod: 1, accelMod: 1 },
+{ id: 'widefocus', text: 'Wide Focus', accel: true, speedMod: 1, accelMod: 1 },
+{ id: 'multiball', text: 'Multi-Ball Chaos', accel: true, speedMod: 1, accelMod: 1 }
+];
+
+let running = false, angle = 0, posX = 0, posY = 0, dx = 1, dy = 1, balls = [];
+let timeLeft = 30, timerInterval, lastJumpTime = 0, lastTimestamp = 0, currentPatternIdx = 0;
+let zzVelY = 0, zzDirY = 1, zzVelX = 0, zzDirX = 1, rectTargetIdx = 0;
+let wfDigits = [], wfLastSpawn = 0;
+let ballRadius = 20;
+let mainBallColor = '#ff4757';
+let bgColor = '#d3d3d3';
+
+class Ball {
+constructor(color, isTarget) {
+this.color = color; this.isTarget = isTarget; this.radius = ballRadius;
+this.reset();
+}
+reset() {
+this.x = canvas.width / 2; this.y = canvas.height / 2;
+this.vx = 0; this.vy = 0;
+this.setNewRandomTarget();
+}
+
+setNewRandomTarget() {
+const a = Math.random() * Math.PI * 2;
+this.targetVx = Math.cos(a);
+this.targetVy = Math.sin(a);
+}
+update(topS, acc, dt) {
+const tx = this.targetVx * topS, ty = this.targetVy * topS;
+const dfX = tx - this.vx, dfY = ty - this.vy;
+const dist = Math.sqrt(dfX * dfX + dfY * dfY);
+
+if (dist > 1) {
+const step = acc * dt;
+this.vx += (dfX / dist) * Math.min(step, dist);
+this.vy += (dfY / dist) * Math.min(step, dist);
+}
+
+this.x += this.vx * dt; this.y += this.vy * dt;
+
+// Verbesserte Boundary-Logik gegen "Festkleben"
+if (this.x < this.radius) {
+this.x = this.radius; this.vx *= -1;
+this.targetVx = Math.abs(this.targetVx);
+} else if (this.x > canvas.width - this.radius) {
+this.x = canvas.width - this.radius; this.vx *= -1;
+this.targetVx = -Math.abs(this.targetVx);
+}
+
+if (this.y < this.radius) {
+this.y = this.radius; this.vy *= -1;
+this.targetVy = Math.abs(this.targetVy);
+} else if (this.y > canvas.height - this.radius) {
+this.y = canvas.height - this.radius; this.vy *= -1;
+this.targetVy = -Math.abs(this.targetVy);
+}
+}
+
+draw() {
+ctx.beginPath(); ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+ctx.fillStyle = this.color; ctx.fill();
+ctx.strokeStyle = 'white'; ctx.lineWidth = 3; ctx.stroke();
+}
+}
+
+
+
+function resolveCollisions() {
+for (let i = 0; i < balls.length; i++) {
+for (let j = i + 1; j < balls.length; j++) {
+const a = balls[i], b = balls[j];
+const nx = b.x - a.x, ny = b.y - a.y;
+const dist = Math.sqrt(nx * nx + ny * ny);
+const minDist = a.radius + b.radius;
+if (dist < minDist && dist > 0) {
+const ux = nx / dist, uy = ny / dist;
+const overlap = (minDist - dist) / 2;
+a.x -= ux * overlap; a.y -= uy * overlap;
+b.x += ux * overlap; b.y += uy * overlap;
+const dvx = a.vx - b.vx, dvy = a.vy - b.vy;
+const dot = dvx * ux + dvy * uy;
+if (dot > 0) {
+a.vx -= dot * ux; a.vy -= dot * uy;
+b.vx += dot * ux; b.vy += dot * uy;
+}
+}
+}
+}
+}
+
+function resize() {
+canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+if(!running) { posX = canvas.width / 2; posY = canvas.height / 2; }
+}
+window.addEventListener('resize', resize); resize();
+
+function saveSettings() {
+const checked = {}, mods = {};
+patterns.forEach((p, i) => {
+const chk = document.getElementById('chk-' + p.id);
+if (chk) checked[p.id] = chk.checked;
+mods[p.id] = { speedMod: p.speedMod, accelMod: p.accelMod };
+});
+const settings = {
+speed: speedInput.value,
+accel: accelInput.value,
+timer: timerSlider.value,
+ballRadius: ballRadius,
+mainBallColor: mainBallColor,
+bgColor: bgColor,
+checked: checked,
+mods: mods,
+currentIdx: currentPatternIdx
+};
+localStorage.setItem('eyeTrainerSettings', JSON.stringify(settings));
+}
+
+function loadSettings() {
+const data = localStorage.getItem('eyeTrainerSettings');
+if (!data) return null;
+const s = JSON.parse(data);
+speedInput.value = s.speed || 500;
+accelInput.value = s.accel || 10000;
+timerSlider.value = s.timer || 30;
+ballRadius = s.ballRadius || 20;
+mainBallColor = s.mainBallColor || '#ff4757';
+bgColor = s.bgColor || '#d3d3d3';
+
+currentPatternIdx = s.currentIdx || 0;
+if (s.mods) {
+patterns.forEach(p => {
+if (s.mods[p.id]) {
+p.speedMod = s.mods[p.id].speedMod || 1;
+p.accelMod = s.mods[p.id].accelMod || 1;
+}
+});
+}
+speedDisplay.innerText = speedInput.value + " px/s";
+accelDisplay.innerText = accelInput.value + " px/s²";
+timerValDisplay.innerText = timerSlider.value + "s";
+document.getElementById('globSize').value = ballRadius;
+document.getElementById('globColor').value = mainBallColor;
+document.getElementById('globBg').value = bgColor;
+updateTimerDisplay(timerSlider.value);
+return s.checked;
+}
+
+speedInput.oninput = () => { speedDisplay.innerText = speedInput.value + " px/s"; saveSettings(); };
+accelInput.oninput = () => { accelDisplay.innerText = accelInput.value + " px/s²"; saveSettings(); };
+timerSlider.oninput = () => {
+timerValDisplay.innerText = timerSlider.value + "s";
+if(!running) updateTimerDisplay(timerSlider.value);
+saveSettings();
+};
+
+function updateAccelStatus() {
+const accelUsed = patterns[currentPatternIdx].accel;
+accelInput.disabled = !accelUsed;
+const row = accelInput.previousElementSibling;
+row.style.opacity = accelUsed ? "1" : "0.4";
+accelInput.style.opacity = accelUsed ? "1" : "0.4";
+accelInput.style.cursor = accelUsed ? "pointer" : "default";
+}
+
+function updateTimerDisplay(s) {
+const m = Math.floor(s / 60).toString().padStart(2, '0');
+const sc = (s % 60).toString().padStart(2, '0');
+timerDisplay.innerText = `${m}:${sc}`;
+}
+
+function initPatternList(savedChecked) {
+patternToggles.innerHTML = '';
+patterns.forEach((p, i) => {
+const div = document.createElement('div');
+div.className = 'pattern-item' + (i === currentPatternIdx ? ' active' : '');
+div.onclick = (e) => { if(e.target.tagName !== 'INPUT') selectPattern(i); };
+
+const chk = document.createElement('input');
+chk.type = 'checkbox'; chk.checked = savedChecked ? (savedChecked[p.id] !== false) : true;
+chk.id = 'chk-' + p.id;
+chk.onclick = (e) => { e.stopPropagation(); saveSettings(); };
+
+const lbl = document.createElement('label');
+lbl.innerText = p.text; lbl.style.margin = "0"; lbl.style.fontWeight = "inherit"; lbl.style.cursor = "pointer";
+
+div.appendChild(chk); div.appendChild(lbl);
+
+const setBtn = document.createElement('button');
+setBtn.className = 'settings-btn'; setBtn.innerHTML = '⚙️';
+setBtn.onclick = (e) => { e.stopPropagation(); openModal(i); };
+div.appendChild(setBtn);
+
+patternToggles.appendChild(div);
+});
+}
+
+function selectPattern(idx) {
+currentPatternIdx = idx;
+document.querySelectorAll('.pattern-item').forEach((el, i) => el.classList.toggle('active', i === idx));
+zzVelY = 0; zzVelX = 0; zzDirX = 1; zzDirY = 1; angle = 0;
+
+const m = ballRadius * 2;
+if (patterns[idx].id === 'rectangle') {
+const startIdx = Math.floor(Math.random() * 4);
+const corners = [{x:m,y:m},{x:canvas.width-m,y:m},{x:canvas.width-m,y:canvas.height-m},{x:m,y:canvas.height-m}];
+posX = corners[startIdx].x; posY = corners[startIdx].y;
+do { rectTargetIdx = Math.floor(Math.random() * 4); } while (rectTargetIdx === startIdx);
+} else {
+posX = canvas.width / 2; posY = canvas.height / 2;
+}
+
+updateAccelStatus();
+if (patterns[currentPatternIdx].id === 'multiball') initBalls();
+if (patterns[idx].id === 'bounce') { const a = Math.random() * Math.PI * 2; dx = Math.cos(a); dy = Math.sin(a); }
+if (patterns[idx].id === 'widefocus') { wfDigits = []; wfLastSpawn = 0; }
+saveSettings();
+}
+
+let editingIdx = -1;
+function openModal(idx) {
+editingIdx = idx;
+const p = patterns[idx];
+document.getElementById('modalTitle').innerText = p.text;
+document.getElementById('speedMod').value = p.speedMod * 100;
+document.getElementById('accelMod').value = p.accelMod * 100;
+document.getElementById('speedModVal').innerText = (p.speedMod * 100) + '%';
+document.getElementById('accelModVal').innerText = (p.accelMod * 100) + '%';
+document.getElementById('modalOverlay').style.display = 'flex';
+}
+
+function closeModal() {
+document.getElementById('modalOverlay').style.display = 'none';
+editingIdx = -1;
+saveSettings();
+}
+
+document.getElementById('speedMod').oninput = function() {
+const val = this.value / 100;
+patterns[editingIdx].speedMod = val;
+document.getElementById('speedModVal').innerText = this.value + '%';
+};
+
+document.getElementById('accelMod').oninput = function() {
+const val = this.value / 100;
+patterns[editingIdx].accelMod = val;
+document.getElementById('accelModVal').innerText = this.value + '%';
+};
+
+function openGeneralModal() { document.getElementById('generalModalOverlay').style.display = 'flex'; }
+function closeGeneralModal() { document.getElementById('generalModalOverlay').style.display = 'none'; saveSettings(); }
+
+document.getElementById('globSize').oninput = function() {
+ballRadius = parseInt(this.value);
+if (!running) {
+posX = Math.max(ballRadius, Math.min(canvas.width - ballRadius, posX));
+posY = Math.max(ballRadius, Math.min(canvas.height - ballRadius, posY));
+}
+saveSettings();
+};
+
+document.getElementById('globColor').oninput = function() {
+mainBallColor = this.value;
+saveSettings();
+};
+
+document.getElementById('globBg').oninput = function() {
+bgColor = this.value;
+saveSettings();
+};
+
+function nextScenario() {
+let nextIdx = currentPatternIdx;
+let found = false;
+for (let i = 1; i <= patterns.length; i++) {
+const testIdx = (currentPatternIdx + i) % patterns.length;
+if (document.getElementById('chk-' + patterns[testIdx].id).checked) {
+nextIdx = testIdx; found = true; break;
+}
+}
+if (!found) { toggleBtn.click(); return; }
+selectPattern(nextIdx);
+timeLeft = parseInt(timerSlider.value);
+updateTimerDisplay(timeLeft);
+}
+
+function exportSettings() {
+const data = localStorage.getItem('eyeTrainerSettings');
+if (!data) return;
+const blob = new Blob([data], {type: 'application/json'});
+const url = URL.createObjectURL(blob);
+const a = document.createElement('a');
+a.href = url; a.download = 'eyetrainer.json'; a.click();
+URL.revokeObjectURL(url);
+}
+
+function importSettings(input) {
+const file = input.files[0];
+if (!file) return;
+const reader = new FileReader();
+reader.onload = (e) => {
+try {
+const parsed = JSON.parse(e.target.result);
+if (typeof parsed !== 'object' || parsed === null || !('speed' in parsed) || !('checked' in parsed)) {
+alert('Invalid settings file.'); return;
+}
+localStorage.setItem('eyeTrainerSettings', e.target.result);
+window.location.reload();
+} catch (err) { alert('Invalid file format.'); }
+};
+reader.readAsText(file);
+}
+
+const savedChecked = loadSettings();
+initPatternList(savedChecked);
+selectPattern(currentPatternIdx);
+
+function initBalls() {
+balls = [new Ball(mainBallColor, true)];
+for (let i = 0; i < 8; i++) balls.push(new Ball('orange', false));
+}
+
+function draw(timestamp) {
+if (!running) return;
+if (!lastTimestamp) { lastTimestamp = timestamp; requestAnimationFrame(draw); return; }
+const totalDt = Math.min((timestamp - lastTimestamp) / 1000, 0.1);
+lastTimestamp = timestamp;
+
+ctx.fillStyle = bgColor; ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+const subSteps = 8, dt = totalDt / subSteps;
+const p = patterns[currentPatternIdx];
+const topS = parseInt(speedInput.value) * p.speedMod;
+const acc = parseInt(accelInput.value) * p.accelMod;
+const cx = canvas.width / 2, cy = canvas.height / 2;
+
+for (let step = 0; step < subSteps; step++) {
+switch (patterns[currentPatternIdx].id) {
+case 'multiball': {
+balls.forEach(b => b.update(topS, acc, dt));
+resolveCollisions();
+break;
+}
+case 'zigzag': {
+const rx = (canvas.width / 2) - (ballRadius * 3);
+angle += (topS * dt) / rx;
+posX = cx + Math.sin(angle) * rx;
+const bDY = (zzVelY * zzVelY) / (2 * acc);
+if (zzDirY === 1 && (canvas.height - ballRadius - posY) < bDY) zzDirY = -1;
+if (zzDirY === -1 && (posY - ballRadius) < bDY) zzDirY = 1;
+const tYV = zzDirY * topS; const dY = tYV - zzVelY;
+zzVelY += Math.sign(dY) * Math.min(acc * dt, Math.abs(dY));
+posY += zzVelY * dt;
+posY = Math.max(ballRadius, Math.min(canvas.height - ballRadius, posY));
+break;
+}
+case 'jumps': {
+if (step === 0) {
+const jI = Math.max(100, 3100 - topS * 0.3);
+if (timestamp - lastJumpTime > jI) {
+posX = 100 + Math.random() * (canvas.width - 200);
+posY = 100 + Math.random() * (canvas.height - 200);
+lastJumpTime = timestamp;
+}
+}
+break;
+}
+case 'horizontal': {
+posY = cy;
+const brakingDist = (zzVelX * zzVelX) / (2 * acc);
+if (zzDirX === 1 && (canvas.width - ballRadius - posX) < brakingDist) zzDirX = -1;
+if (zzDirX === -1 && (posX - ballRadius) < brakingDist) zzDirX = 1;
+const tVX = zzDirX * topS; const dX = tVX - zzVelX;
+zzVelX += Math.sign(dX) * Math.min(acc * dt, Math.abs(dX));
+posX += zzVelX * dt;
+posX = Math.max(ballRadius, Math.min(canvas.width - ballRadius, posX));
+break;
+}
+case 'circular': {
+const r = Math.min(cx, cy) - (ballRadius * 2);
+const midPoint = parseInt(timerSlider.value) / 2;
+const dir = (timeLeft > midPoint) ? 1 : -1;
+angle += dir * (topS * dt) / r;
+posX = cx + Math.cos(angle) * r; posY = cy + Math.sin(angle) * r;
+break;
+}
+case 'rectangle': {
+const mR = ballRadius * 2;
+const corners = [{x:mR,y:mR},{x:canvas.width-mR,y:mR},{x:canvas.width-mR,y:canvas.height-mR},{x:mR,y:canvas.height-mR}];
+const target = corners[rectTargetIdx];
+const rdx = target.x - posX, rdy = target.y - posY;
+const rdist = Math.sqrt(rdx * rdx + rdy * rdy);
+if (rdist < 5) {
+let oldIdx = rectTargetIdx;
+do { rectTargetIdx = Math.floor(Math.random() * 4); } while (rectTargetIdx === oldIdx);
+} else {
+const spd = topS * dt;
+posX += (rdx / rdist) * Math.min(spd, rdist);
+posY += (rdy / rdist) * Math.min(spd, rdist);
+}
+break;
+}
+case 'eight': {
+const r8x = cx - (ballRadius * 3);
+const r8y = cy - (ballRadius * 3);
+angle += (topS * dt) / Math.max(r8x, r8y);
+posX = cx + Math.sin(angle) * r8x;
+posY = cy + Math.sin(2 * angle) * r8y / 2;
+break;
+}
+case 'bounce': {
+const spd = topS * dt;
+posX += dx * spd; posY += dy * spd;
+if (posX < ballRadius) { posX = ballRadius; dx = Math.abs(dx); }
+if (posX > canvas.width - ballRadius) { posX = canvas.width - ballRadius; dx = -Math.abs(dx); }
+if (posY < ballRadius) { posY = ballRadius; dy = Math.abs(dy); }
+if (posY > canvas.height - ballRadius) { posY = canvas.height - ballRadius; dy = -Math.abs(dy); }
+break;
+}
+case 'widefocus': {
+const rx = (canvas.width / 2) - (ballRadius * 3);
+const wfSpeed = topS * 0.3;
+angle += (wfSpeed * dt) / rx;
+posX = cx + Math.sin(angle) * rx;
+const bDY = (zzVelY * zzVelY) / (2 * acc);
+if (zzDirY === 1 && (canvas.height - ballRadius - posY) < bDY) zzDirY = -1;
+if (zzDirY === -1 && (posY - ballRadius) < bDY) zzDirY = 1;
+const tYV = zzDirY * wfSpeed; const dY = tYV - zzVelY;
+zzVelY += Math.sign(dY) * Math.min(acc * dt, Math.abs(dY));
+posY += zzVelY * dt;
+posY = Math.max(ballRadius, Math.min(canvas.height - ballRadius, posY));
+break;
+}
+}
+}
+
+if (patterns[currentPatternIdx].id === 'widefocus') {
+if (timestamp - wfLastSpawn > 500) {
+const wfDist = ballRadius * 3 + Math.random() * ballRadius * 10;
+const wfAngle = Math.random() * Math.PI * 2;
+wfDigits.push({
+x: Math.max(ballRadius * 2, Math.min(canvas.width - ballRadius * 2, posX + Math.cos(wfAngle) * wfDist)),
+y: Math.max(ballRadius * 2, Math.min(canvas.height - ballRadius * 2, posY + Math.sin(wfAngle) * wfDist)),
+char: String(Math.floor(Math.random() * 10)),
+alpha: 1
+});
+wfLastSpawn = timestamp;
+}
+ctx.font = `bold ${ballRadius * 4}px sans-serif`;
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+wfDigits = wfDigits.filter(d => {
+d.alpha = Math.max(0, d.alpha - totalDt * 0.35);
+ctx.globalAlpha = d.alpha;
+ctx.fillStyle = mainBallColor;
+ctx.fillText(d.char, d.x, d.y);
+return d.alpha > 0;
+});
+ctx.globalAlpha = 1;
+}
+
+if (patterns[currentPatternIdx].id === 'multiball') {
+balls.forEach(b => b.draw());
+} else {
+ctx.beginPath(); ctx.arc(posX, posY, ballRadius, 0, Math.PI * 2);
+ctx.fillStyle = mainBallColor; ctx.fill(); ctx.strokeStyle = 'white'; ctx.lineWidth = 3; ctx.stroke();
+}
+requestAnimationFrame(draw);
+}
+
+toggleBtn.onclick = () => {
+running = !running;
+if (running) {
+controls.classList.add('minimized');
+lastTimestamp = 0; zzDirY = 1;
+toggleBtn.innerText = "STOP"; toggleBtn.style.background = "rgba(214, 48, 49, 0.8)";
+timeLeft = parseInt(timerSlider.value); updateTimerDisplay(timeLeft);
+posX = canvas.width / 2; posY = canvas.height / 2; zzVelY = 0; zzVelX = 0; zzDirX = 1;
+if (patterns[currentPatternIdx].id === 'multiball') initBalls();
+if (patterns[currentPatternIdx].id === 'bounce') { const a = Math.random() * Math.PI * 2; dx = Math.cos(a); dy = Math.sin(a); }
+timerInterval = setInterval(() => {
+timeLeft--; updateTimerDisplay(timeLeft);
+if (timeLeft <= 0) nextScenario();
+}, 1000);
+requestAnimationFrame(draw);
+} else {
+controls.classList.remove('minimized');
+toggleBtn.innerText = "START"; toggleBtn.style.background = "rgba(46, 213, 115, 0.8)";
+clearInterval(timerInterval);
+}
+};
+updateAccelStatus();
+</script>
+</body>
+</html>
