@@ -1,0 +1,106 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-linux:
+    name: Build (Linux)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: jeyetrainer-rs
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libxkbcommon-dev libssl-dev libfontconfig1-dev \
+            libwayland-dev
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: jeyetrainer-rs
+
+      - name: Build release
+        run: cargo build --release
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jeyetrainer-linux-x86_64
+          path: jeyetrainer-rs/target/release/jeyetrainer
+          retention-days: 7
+
+  build-windows:
+    name: Build (Windows)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: jeyetrainer-rs
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: jeyetrainer-rs
+
+      - name: Build release
+        run: cargo build --release
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jeyetrainer-windows-x86_64
+          path: jeyetrainer-rs/target/release/jeyetrainer.exe
+          retention-days: 7
+
+  release:
+    name: Create GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-linux, build-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Linux binary
+        uses: actions/download-artifact@v4
+        with:
+          name: jeyetrainer-linux-x86_64
+          path: dist/linux
+
+      - name: Download Windows binary
+        uses: actions/download-artifact@v4
+        with:
+          name: jeyetrainer-windows-x86_64
+          path: dist/windows
+
+      - name: Rename binaries
+        run: |
+          mv dist/linux/jeyetrainer   dist/jeyetrainer-linux-x86_64
+          mv dist/windows/jeyetrainer.exe dist/jeyetrainer-windows-x86_64.exe
+          chmod +x dist/jeyetrainer-linux-x86_64
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/jeyetrainer-linux-x86_64
+            dist/jeyetrainer-windows-x86_64.exe
+          generate_release_notes: true
