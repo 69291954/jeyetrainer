@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.52
+- Rust: fixed controls window staying faded when hovering over sliders (now uses pointer-in-rect check instead of response.hovered())
+
 ## v0.51
 - Project renamed to jEyeTrainer (HTML: jeyetrainer.html, Rust: jeyetrainer-rs/)
 - Rust: controls window fades to 12% opacity during active session, restores on hover

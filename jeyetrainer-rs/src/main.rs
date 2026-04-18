@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 fn main() -> Result<(), eframe::Error> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("jEyeTrainer v0.51")
+            .with_title("jEyeTrainer v0.52")
             .with_inner_size([1400.0, 900.0])
             .with_min_inner_size([800.0, 600.0]),
         ..Default::default()
@@ -545,7 +545,7 @@ impl eframe::App for EyeTrainer {
 
         let opacity = if self.running && !self.controls_hovered { 0.12 } else { 1.0 };
 
-        let resp = egui::Window::new("jEyeTrainer v0.51")
+        let resp = egui::Window::new("jEyeTrainer v0.52")
             .default_pos([10.0, 10.0])
             .resizable(false)
             .collapsible(false)
@@ -629,7 +629,10 @@ impl eframe::App for EyeTrainer {
                 if ui.add(btn).clicked() { toggle_running = true; }
             });
 
-        self.controls_hovered = resp.map_or(false, |r| r.response.hovered());
+        self.controls_hovered = resp.map_or(false, |r| {
+            ctx.input(|i| i.pointer.hover_pos())
+                .map_or(false, |pos| r.response.rect.contains(pos))
+        });
         if self.controls_hovered { ctx.request_repaint(); }
 
         // ── Apply UI events ───────────────────────────────────────────────────
