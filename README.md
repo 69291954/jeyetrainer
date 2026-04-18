@@ -2,6 +2,10 @@
 
 An eye exercise tool that trains smooth pursuit, saccadic movement, and peripheral awareness through animated visual targets. Available as a single HTML file or as a native desktop application for Linux and Windows.
 
+| Idle | Running |
+|---|---|
+| ![Idle](screenshots/main.png) | ![Running](screenshots/running.png) |
+
 ---
 
 ## Downloads
